@@ -125,9 +125,9 @@ export const Monaco = ({
           highlight.current == lineCount
             ? (editor.current?.getModel()?.getValueLength() ?? 0)
             : (editor.current?.getModel()?.getOffsetAt({
-                lineNumber: highlight.current + 1,
-                column: 0,
-              }) ?? 1) - 1;
+              lineNumber: highlight.current + 1,
+              column: 0,
+            }) ?? 1) - 1;
         newHighlight = { start: start, end: end, line: highlight.current };
       }
     } else {

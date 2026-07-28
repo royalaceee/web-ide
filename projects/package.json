@@ -28,6 +28,6 @@
     "@davidsouther/jiffies": "2.2.5"
   },
   "scripts": {
-    "build": "tsc"
+    "build": "tsc -b"
   }
 }

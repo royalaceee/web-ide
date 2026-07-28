@@ -8,5 +8,6 @@
     "tsBuildInfoFile": "build/.tsbuildinfo",
     "types": ["node"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [{ "path": "../simulator/tsconfig.json" }]
 }

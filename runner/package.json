@@ -29,6 +29,6 @@
     "@nand2tetris/projects": "file:../projects"
   },
   "scripts": {
-    "build": "tsc"
+    "build": "tsc -b"
   }
 }

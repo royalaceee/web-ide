@@ -8,5 +8,9 @@
     "module": "ESNext",
     "types": ["wicg-file-system-access", "vitest/globals"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    { "path": "../components/tsconfig.json" },
+    { "path": "../simulator/tsconfig.json" }
+  ]
 }
