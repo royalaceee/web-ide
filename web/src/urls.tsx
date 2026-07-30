@@ -32,31 +32,31 @@ const URLs: Record<string, URL> = {
     tool: "chip",
     target: <Chip />,
   },
-  cpu: {
-    href: "/cpu",
-    tool: "cpu",
-    target: <CPU />,
-  },
-  asm: {
-    href: "/asm",
-    tool: "asm",
-    target: <ASM />,
-  },
-  vm: {
-    href: "/vm",
-    tool: `vm`,
-    target: <VM />,
-  },
-  compiler: {
-    href: "/compiler",
-    tool: "compiler",
-    target: <Compiler />,
-  },
-  bitmap: {
-    href: "/bitmap",
-    tool: "bitmap",
-    target: <BITMAP />,
-  },
+  // cpu: {
+  //   href: "/cpu",
+  //   tool: "cpu",
+  //   target: <CPU />,
+  // },
+  // asm: {
+  //   href: "/asm",
+  //   tool: "asm",
+  //   target: <ASM />,
+  // },
+  // vm: {
+  //   href: "/vm",
+  //   tool: `vm`,
+  //   target: <VM />,
+  // },
+  // compiler: {
+  //   href: "/compiler",
+  //   tool: "compiler",
+  //   target: <Compiler />,
+  // },
+  // bitmap: {
+  //   href: "/bitmap",
+  //   tool: "bitmap",
+  //   target: <BITMAP />,
+  // },
   util: {
     href: "/util",
     target: <Util />,
