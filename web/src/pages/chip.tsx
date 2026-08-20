@@ -31,8 +31,9 @@ import { PageContext } from "../Page.context";
 import { registerCustomChip, resetCustomChips } from "../languages/hdl";
 import { reloadHdlLanguage } from "../languages/loader";
 import { Editor } from "../shell/editor";
-import { Accordian, Panel } from "../shell/panel";
+import { Accordian, Panel as NandPanel } from "../shell/panel";
 import { zip } from "../shell/zip";
+import { Panel, Group, Separator } from "react-resizable-panels";
 
 interface CompileInput {
   hdl: string;
@@ -106,7 +107,7 @@ export const Chip = () => {
     };
 
     scanAndRegister();
-    
+
     // Cleanup function
     return () => { active = false; };
   }, [tstDir, actions]);
@@ -259,8 +260,9 @@ export const Chip = () => {
       </fieldset>
     </>
   );
+
   const hdlPanel = (
-    <Panel
+    <NandPanel
       className="_hdl_panel"
       isEditorPanel={true}
       header={
@@ -319,7 +321,7 @@ export const Chip = () => {
         path={`${state.controls.project}/${state.controls.chipName}.hdl`}
         disabled={state.controls.usingBuiltin || state.controls.chipName == ""}
       />
-    </Panel>
+    </NandPanel>
   );
 
   const [inputValid, setInputValid] = useState(true);
@@ -388,7 +390,7 @@ export const Chip = () => {
   const pinResetDispatcher = new PinResetDispatcher();
 
   const pinsPanel = (
-    <Panel
+    <NandPanel
       className="_parts_panel"
       header={
         <>
@@ -420,7 +422,7 @@ export const Chip = () => {
           </>
         )
       )}
-    </Panel>
+    </NandPanel>
   );
 
   const testPanel = (
@@ -458,12 +460,27 @@ export const Chip = () => {
   );
 
   return (
+    // <>
+    //   <div className="Page ChipPage grid">
+    //     {hdlPanel}
+    //     {pinsPanel}
+    //     {testPanel}
+    //   </div >
+    // </>
     <>
-      <div className="Page ChipPage grid">
-        {hdlPanel}
-        {pinsPanel}
-        {testPanel}
-      </div>
+      <Group className="Page ChipPage grid">
+        <Panel minSize="15%">
+          {hdlPanel}
+        </Panel>
+        <Separator>&#8596;</Separator>
+        <Panel minSize="15%">
+          {pinsPanel}
+        </Panel>
+        <Separator>&#8596;</Separator>
+        <Panel minSize="15%">
+          {testPanel}
+        </Panel>
+      </Group >
     </>
   );
 };

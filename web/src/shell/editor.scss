@@ -4,6 +4,7 @@
   --diff-highlight-correct-line-bg-color: #dafbe1;
   --diff-highlight-correct-cell-bg-color: #aceebb;
 }
+
 :root[data-theme="dark"] {
   --diff-highlight-error-line-bg-color: #390504;
   --diff-highlight-error-cell-bg-color: #842019;
@@ -52,6 +53,7 @@
   }
 
   position: relative; // For ".overlay", below.
+
   &:has(.overlay) {
     // Available in chrome 105
     position: relative;
