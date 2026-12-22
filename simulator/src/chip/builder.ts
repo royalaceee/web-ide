@@ -27,6 +27,19 @@ function pinWidth(pin: PinParts): Result<number | undefined, CompilationError> {
   );
 }
 
+// export async function parse(
+//   code: string,
+//   name?: string,
+//   fs?: FileSystem,
+// ): Promise<Result<Chip, CompilationError>> {
+//   const parsed = HDL.parse(code.toString());
+//   if (isErr(parsed)) {
+//     return parsed;
+//   }
+//   return build({ parts: Ok(parsed), name, fs });
+// }
+
+// ORIGINAL PARSE FUNCTION
 export async function parse(
   code: string,
   dir?: string,
@@ -170,8 +183,7 @@ function checkMultipleAssignments(
   if (errorIndex != undefined) {
     return Err(
       createError(
-        `Cannot write to pin ${pin.pin}${
-          errorIndex != -1 ? `[${errorIndex}]` : ""
+        `Cannot write to pin ${pin.pin}${errorIndex != -1 ? `[${errorIndex}]` : ""
         } multiple times`,
         pin.span,
       ),

@@ -75,11 +75,10 @@ const VM = () => {
       setStatus(
         state.controls.exitCode == 0
           ? "Program halted"
-          : `Program exited with error code ${state.controls.exitCode}${
-              isSysError(state.controls.exitCode)
-                ? `: ${ERROR_MESSAGES[state.controls.exitCode]}`
-                : ""
-            }`,
+          : `Program exited with error code ${state.controls.exitCode}${isSysError(state.controls.exitCode)
+            ? `: ${ERROR_MESSAGES[state.controls.exitCode]}`
+            : ""
+          }`,
       );
     }
   }, [state.controls.exitCode]);
@@ -213,13 +212,12 @@ const VM = () => {
 
   return (
     <div
-      className={`Page VmPage grid ${
-        state.config.screenScale == 0
+      className={`Page VmPage grid ${state.config.screenScale == 0
           ? "no-screen"
           : state.config.screenScale == 2
             ? "large-screen"
             : "normal"
-      }`}
+        }`}
     >
       <Panel
         className="program"

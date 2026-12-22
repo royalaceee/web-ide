@@ -34,6 +34,19 @@ import { Editor } from "../shell/editor";
 import { Accordian, Panel as NandPanel } from "../shell/panel";
 import { zip } from "../shell/zip";
 import { Panel, Group, Separator } from "react-resizable-panels";
+import FileUploader from "@nand2tetris/components/FileUploader.js";
+import { isPath, LocalFile } from "../shell/file_select";
+import { HDLFile } from "@nand2tetris/components/stores/chip.store.js";
+import {
+  FileSystemAccessFileSystemAdapter,
+  openNand2TetrisDirectory,
+} from "@nand2tetris/components/stores/base/fs.js";
+import { FileSystem, ObjectFileSystemAdapter } from "@davidsouther/jiffies/lib/esm/fs.js";
+import { useDialog } from "@nand2tetris/components/dialog";
+import { Tab, TabList } from "../shell/tabs";
+import { Link } from "react-router-dom";
+import URLs from "../urls";
+import { flushSync } from "react-dom";
 
 interface CompileInput {
   hdl: string;
@@ -43,7 +56,7 @@ interface CompileInput {
 }
 
 export const Chip = () => {
-  const { setStatus, localFsRoot } = useContext(BaseContext);
+  const { setStatus, localFsRoot, canUpgradeFs } = useContext(BaseContext);
   const { stores, setTool } = useContext(PageContext);
   const { tracking, filePicker } = useContext(AppContext);
   const { state, actions, dispatch } = stores.chip;
@@ -54,6 +67,11 @@ export const Chip = () => {
   const [out, setOut] = useStateInitializer(state.files.out);
   const [tstDir, setTstDir] = useStateInitializer(state.dir);
   const [tstPath, setTstPath] = useState<string>();
+  const [suppressStatus, setSuppressStatus] = useState(false);
+  const [editable, setEditable] = useState(false);
+  const [selected, setSelected] = useState(0);
+
+  const redirectRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (tstPath) {
@@ -217,6 +235,143 @@ export const Chip = () => {
     URL.revokeObjectURL(url);
   };
 
+  const loadLocal = async () => {
+    const selected = await filePicker.selectAllowLocal({
+      suffix: [".hdl"],
+      allowFolders: true,
+    });
+
+    if (isPath(selected)) {
+      return;
+    }
+
+    //turn into array if it isnt already
+    const selectedFiles = Array.isArray(selected) ? selected : [selected];
+
+    //add hdl files to list
+    const hdlFiles = selectedFiles.filter((file) =>
+      file.name.toLowerCase().endsWith(".hdl")
+    );
+    if (hdlFiles.length === 0) {
+      setStatus("No .hdl files found in the selected folder");
+      return;
+    }
+
+    // turns hdl files into lookup table where filename maps to text content
+    const projectFiles: Record<string, string> = Object.fromEntries(
+      hdlFiles.map(({ name, content }) => [name, content]),
+    );
+
+    // create file system to serve as directory for uploaded hdl
+    const projectFs = new FileSystem(
+      new ObjectFileSystemAdapter(projectFiles),
+    );
+
+
+    await actions.loadProject(projectFs, "Uploaded project");
+  };
+
+  const onSelect = useCallback(
+    (tab: string) => {
+      dispatch.current({ action: "setSelected", payload: tab });
+      tracking.trackEvent("tab", "change", tab);
+    },
+    [tracking],
+  );
+
+  const loadRef = useRef<HTMLInputElement>(null);
+
+  const newFileDialog = useDialog();
+
+  const isNameValid = (name: string) => {
+    return (
+      (name?.match(/^[a-zA-Z_][a-zA-Z0-9_]*$/) &&
+        !Object.keys(state.files).includes(name)) ??
+      false
+    );
+  };
+
+  const onCreateFile = async (name?: string) => {
+    if (name) {
+      await actions.writeFile(name);
+      onSelect(name);
+      setSuppressStatus(false);
+    }
+  };
+
+  const NameDialog = ({
+    title,
+    buttonText,
+    dialog,
+    isValid,
+    onExit,
+  }: {
+    title: string;
+    buttonText: string;
+    dialog: ReturnType<typeof useDialog>;
+    isValid: (value: string) => boolean;
+    onExit: (value?: string) => void;
+  }) => {
+    const [value, setValue] = useState<string>();
+
+    return (
+      <dialog open={dialog.isOpen}>
+        <article>
+          <header>
+            <Trans>{title}</Trans>
+            <a
+              className="close"
+              href="#root"
+              onClick={(e) => {
+                e.preventDefault();
+                onExit();
+                dialog.close();
+              }}
+            />
+          </header>
+          <main>
+            <div className="flex row">
+              <input
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+              ></input>
+              <span>.jack</span>
+            </div>
+            <button
+              disabled={!isValid(value ?? "")}
+              onClick={() => {
+                dialog.close();
+                setValue("");
+                onExit(value);
+              }}
+            >
+              {buttonText}
+            </button>
+          </main>
+        </article>
+      </dialog>
+    );
+  };
+
+
+  const newFileDialogComponent = (
+    <NameDialog
+      title="Create New File"
+      buttonText={"Create"}
+      dialog={newFileDialog}
+      isValid={isNameValid}
+      onExit={onCreateFile}
+    />
+  );
+
+  const createFile = () => {
+    if (!state.fs) {
+      setStatus("No project folder loaded");
+      return;
+    }
+    newFileDialog.open();
+  };
+
   const selectors = (
     <>
       <fieldset
@@ -224,7 +379,7 @@ export const Chip = () => {
         data-tooltip="Open an HDL file using this menu"
         data-placement="bottom"
       >
-        <select
+        {/* <select
           value={state.controls.project}
           onChange={({ target: { value } }) => {
             actions.setProject(value);
@@ -236,16 +391,28 @@ export const Chip = () => {
               {`Project ${project.replace(/^0/, "")}`}
             </option>
           ))}
-        </select>
-        <select
+        </select> */}
+        {/* <select
           value={state.controls.chipName}
           onChange={({ target: { value } }) => {
             if (value != "") {
               let path = `/${state.controls.project}/${value}.hdl`;
+              debugger;
               if (!localFsRoot) {
                 path = `/projects${path}`;
               }
               actions.loadChip(path);
+            }
+          }}
+          data-testid="chip-picker"
+        >
+        </select> */}
+        <select
+          value={state.controls.chipName}
+          onChange={({ target: { value } }) => {
+            if (value != "") {
+              const path = `${state.dir ?? ""}/${value}.hdl`;
+              actions.loadChip(path, false);
             }
           }}
           data-testid="chip-picker"
@@ -262,67 +429,162 @@ export const Chip = () => {
   );
 
   const hdlPanel = (
-    <NandPanel
-      className="_hdl_panel"
-      isEditorPanel={true}
-      header={
-        <>
-          <div tabIndex={0}>HDL</div>
-          <label
-            style={{
-              visibility: hasBuiltinChip(state.controls.chipName)
-                ? "visible"
-                : "hidden",
-            }}
-          >
-            <input
-              type="checkbox"
-              role="switch"
-              checked={state.controls.usingBuiltin}
-              onChange={toggleUseBuiltin}
-            />
-            <Trans>Builtin</Trans>
-          </label>
-          <div style={{ width: "30px" }}></div>
-          <div className="flex-4">{selectors}</div>
-          <fieldset role="group">
-            <button
-              data-tooltip="Open an HDL file directly"
-              data-placement="bottom"
-              onClick={loadFile}
-            >
-              📂
-            </button>
-            <a ref={downloadRef} style={{ display: "none" }} />
-            <button
-              onClick={downloadProject}
-              data-tooltip={t`Download .hdl files`}
-              data-placement="left"
-            >
-              ⬇️
-            </button>
-          </fieldset>
-        </>
-      }
-    >
-      <Editor
-        className="flex-1"
-        value={hdl}
-        error={state.controls.error}
-        onChange={async (source) => {
-          setHdl(source);
-          if (!state.controls.usingBuiltin) {
-            actions.saveChip(source);
-          }
-          compile.current(state.controls.usingBuiltin ? {} : { hdl: source });
-        }}
-        grammar={HDL.parser}
-        language={"hdl"}
-        path={`${state.controls.project}/${state.controls.chipName}.hdl`}
-        disabled={state.controls.usingBuiltin || state.controls.chipName == ""}
+    <div className="hdl-frame">
+      <Link
+        ref={redirectRef}
+        to={URLs["chip"].href}
+        style={{ display: "none" }}
       />
-    </NandPanel>
+      {newFileDialogComponent}
+      <NandPanel
+        className="_hdl_panel"
+        isEditorPanel={true}
+        header={
+          <>
+            <div tabIndex={0}>HDL</div>
+            <label
+              style={{
+                visibility: hasBuiltinChip(state.controls.chipName)
+                  ? "visible"
+                  : "hidden",
+              }}
+            >
+              <input
+                type="checkbox"
+                role="switch"
+                checked={state.controls.usingBuiltin}
+                onChange={toggleUseBuiltin}
+              />
+              <Trans>Builtin</Trans>
+            </label>
+            <div style={{ width: "30px" }}></div>
+            <div className="flex-4">{selectors}</div>
+            <fieldset role="group">
+              <button
+                data-tooltip="Select a folder containing a .hdl file"
+                data-placement="bottom"
+                onClick={loadLocal}>
+                📂
+              </button>
+              <button
+                data-tooltip={t`Create a new file in the currently opened folder`}
+                data-placement="right"
+                className="flex-0"
+                onClick={createFile}
+              >
+                +
+              </button>
+              <a ref={downloadRef} style={{ display: "none" }} />
+              <button
+                onClick={downloadProject}
+                data-tooltip={t`Download .hdl files`}
+                data-placement="left">
+                ⬇️
+              </button>
+            </fieldset>
+          </>
+        }
+      >
+        {/* <TabList tabIndex={{ value: selected, set: setSelected }}>
+          {Object.keys(state.files).map((file) => (
+            <Tab
+              title={`${file}.hdl`}
+              key={file}
+              onSelect={() => onSelect(file)}
+            > */}
+        <Editor
+          className="flex-1"
+
+          value={hdl}
+          error={state.controls.error}
+          onChange={async (source) => {
+            setHdl(source);
+            if (!state.controls.usingBuiltin) {
+              actions.saveChip(source);
+            }
+            compile.current(state.controls.usingBuiltin ? {} : { hdl: source });
+          }}
+          grammar={HDL.parser}
+          language={"hdl"}
+          path={`${state.dir ?? ""}/${state.controls.chipName}.hdl`}
+          disabled={state.controls.usingBuiltin || state.controls.chipName == ""}
+        />
+        {/* </Tab> */}
+        {/* ))} */}
+        {/* </TabList> */}
+      </NandPanel>
+    </div>
   );
+
+  // UNCHANGED HDL PANEL*******************
+  // const hdlPanel = (
+  //   <NandPanel
+  //     className="_hdl_panel"
+  //     isEditorPanel={true}
+  //     header={
+  //       <>
+  //         <div tabIndex={0}>HDL</div>
+  //         <label
+  //           style={{
+  //             visibility: hasBuiltinChip(state.controls.chipName)
+  //               ? "visible"
+  //               : "hidden",
+  //           }}
+  //         >
+  //           <input
+  //             type="checkbox"
+  //             role="switch"
+  //             checked={state.controls.usingBuiltin}
+  //             onChange={toggleUseBuiltin}
+  //           />
+  //           <Trans>Builtin</Trans>
+  //         </label>
+  //         <div style={{ width: "30px" }}></div>
+  //         <div className="flex-4">{selectors}</div>
+  //         <fieldset role="group">
+  //           <button
+  //             data-tooltip="Select a folder containing a .hdl file"
+  //             data-placement="bottom"
+  //             onClick={loadFile}>
+  //             📂
+  //           </button>
+  //           <button
+  //             data-tooltip={t`Create a new file in the currently opened folder`}
+  //             data-placement="right"
+  //             className="flex-0"
+  //           // onClick={createFile} TODO
+  //           >
+  //             +
+  //           </button>
+  //           <a ref={downloadRef} style={{ display: "none" }} />
+  //           <button
+  //             onClick={downloadProject}
+  //             data-tooltip={t`Download .hdl files`}
+  //             data-placement="left">
+  //             ⬇️
+  //           </button>
+  //         </fieldset>
+  //       </>
+  //     }
+  //   >
+  //     <Editor
+  //       className="flex-1"
+  //       value={hdl}
+  //       error={state.controls.error}
+  //       onChange={async (source) => {
+  //         setHdl(source);
+  //         if (!state.controls.usingBuiltin) {
+  //           actions.saveChip(source);
+  //         }
+  //         compile.current(state.controls.usingBuiltin ? {} : { hdl: source });
+  //       }}
+  //       grammar={HDL.parser}
+  //       language={"hdl"}
+  //       path={`${state.controls.project}/${state.controls.chipName}.hdl`}
+  //       disabled={state.controls.usingBuiltin || state.controls.chipName == ""}
+  //     />
+  //   </NandPanel>
+  // );
 
   const [inputValid, setInputValid] = useState(true);
 

@@ -112,9 +112,8 @@ const FileEntry = ({
   return (
     <div>
       <button
-        className={`flex row justify-start outline ${
-          highlighted ? "" : "secondary"
-        }`}
+        className={`flex row justify-start outline ${highlighted ? "" : "secondary"
+          }`}
         style={{
           textAlign: "left",
           color: disabled ? "var(--disabled)" : undefined,
@@ -158,9 +157,9 @@ export const FilePicker = () => {
   const getFiles = (files: Stats[]) => {
     return fs.cwd() != "/"
       ? [
-          { isFile: () => false, isDirectory: () => true, name: ".." },
-          ...sortFiles(files),
-        ]
+        { isFile: () => false, isDirectory: () => true, name: ".." },
+        ...sortFiles(files),
+      ]
       : sortFiles(files);
   };
 

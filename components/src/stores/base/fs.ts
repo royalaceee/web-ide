@@ -18,7 +18,7 @@ export function openNand2TetrisDirectory(): Promise<FileSystemDirectoryHandle> {
 }
 
 export class FileSystemAccessFileSystemAdapter implements FileSystemAdapter {
-  constructor(private baseDir: FileSystemDirectoryHandle) {}
+  constructor(private baseDir: FileSystemDirectoryHandle) { }
 
   async getFolder(
     path: string,
@@ -35,6 +35,7 @@ export class FileSystemAccessFileSystemAdapter implements FileSystemAdapter {
     return folder;
   }
 
+  //TODO
   async copyFile(from: string, to: string): Promise<void> {
     throw new Error(
       "unimplemented: FileSystemAccessFileSystemAdapter::copyFile",
@@ -122,7 +123,7 @@ export class ChainedFileSystemAdapter implements FileSystemAdapter {
   constructor(
     protected adapter: FileSystemAdapter,
     private nextAdapter?: FileSystemAdapter | undefined,
-  ) {}
+  ) { }
 
   stat(path: string): Promise<Stats> {
     return this.adapter.stat(path).catch((e) => {

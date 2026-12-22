@@ -30,6 +30,7 @@ import { ImmPin, reducePins } from "../pinout.js";
 import { useImmerReducer } from "../react.js";
 import { RunSpeed } from "../runbar.js";
 import { BaseContext, StatusSeverity } from "./base.context.js";
+import { StringLib } from "@nand2tetris/simulator/vm/os/string.js";
 
 export const NO_SCREEN = "noScreen";
 
@@ -57,12 +58,14 @@ function convertToBuiltin(name: string, hdl: string) {
 }
 
 export interface ChipPageState {
+  fs?: FileSystem;
   title?: string;
   files: Files;
   sim: ChipSim;
   controls: ControlsState;
   config: ChipPageConfig;
   dir?: string;
+  selected?: string;
 }
 
 export interface ChipPageConfig {
@@ -105,6 +108,26 @@ export interface HDLFile {
   content: string;
 }
 
+export interface CompiledFile {
+  vm?: string;
+  valid: boolean;
+  error?: CompilationError;
+}
+
+export interface CompilerPageState {
+  fs?: FileSystem;
+  files: Record<string, string>;
+  compiled: Record<string, CompiledFile>;
+  isValid: boolean;
+  isCompiled: boolean;
+  selected: string;
+  title?: string;
+}
+
+function classTemplate(name: string) {
+  return `class ${name} {\n\n}\n`;
+}
+
 function reduceChip(chip: SimChip, pending = false, invalid = false): ChipSim {
   return {
     clocked: chip.clocked,
@@ -141,6 +164,25 @@ export function makeChipStore(
   let invalid = false;
 
   const reducers = {
+    setFs(state: ChipPageState, fs: FileSystem) {
+      state.fs = fs;
+    },
+    setTitle(state: ChipPageState, title: string) {
+      state.title = title;
+    },
+    setSelected(state: ChipPageState, selected: string) {
+      state.selected = selected;
+    },
+    setFile(
+      state: ChipPageState,
+      { name, content }: { name: string; content: string },
+    ) {
+      // TODO : i dont know if we need this for the hdl sim
+      // state.files[name] = content;
+      // state.isCompiled = false;
+      // this.compile(state);
+    },
+
     setFiles(
       state: ChipPageState,
       {
@@ -204,6 +246,17 @@ export function makeChipStore(
       state.dir = dir;
     },
 
+    // TODO : LOCAL CHIP IMPLEMENTATION
+    setLocalChip(
+      state: ChipPageState,
+      { chipName }: { chipName: string; },
+    ) {
+      _chipName = chipName;
+      state.controls.chipName = chipName;
+      state.title = `${chipName}.hdl`;
+      // state.controls.tests = Array.from(tests);
+    },
+
     clearChip(state: ChipPageState) {
       _chipName = "";
       state.controls.chipName = "";
@@ -233,13 +286,13 @@ export function makeChipStore(
         setStatus(
           passed
             ? {
-                message: `Simulation successful: The output file is identical to the compare file`,
-                severity: "SUCCESS",
-              }
+              message: `Simulation successful: The output file is identical to the compare file`,
+              severity: "SUCCESS",
+            }
             : {
-                message: `Simulation error: The output file differs from the compare file`,
-                severity: "ERROR",
-              },
+              message: `Simulation error: The output file differs from the compare file`,
+              severity: "ERROR",
+            },
         );
       });
     },
@@ -290,6 +343,44 @@ export function makeChipStore(
   };
 
   const actions = {
+    // TODO : LOCAL IMPLEMENTATION
+    async loadProject(_fs: FileSystem, title: string) {
+      this.reset();
+      fs = _fs;
+
+      // scan filesystem and filter for hdl files
+      const hdlFiles = (await fs.scandir("/"))
+        .filter((entry) => entry.isFile() &&
+          entry.name.toLocaleLowerCase().endsWith(".hdl"))
+        .map((entry) => ({
+          name: entry.name.replace(/\.hdl$/i, ""),
+          path: `/${entry.name}`
+        }));
+
+      // in case no hdl files were in the uploaded folder
+      if (hdlFiles.length == 0) {
+        dispatch.current({ action: "setChips", payload: [] });
+        dispatch.current({ action: "clearChip" });
+        setStatus("No .hdl files found in the selected folder")
+        return;
+      }
+
+      dispatch.current({
+        action: "setChips",
+        payload: hdlFiles.map((file) => file.name)
+      });
+
+      await this.loadChip(hdlFiles[0].path, false);
+    },
+
+    async writeFile(name: string, content?: string) {
+      content ??= classTemplate(name);
+      dispatch.current({ action: "setFile", payload: { name, content } });
+      if (fs) {
+        await fs.writeFile(`${name}.hdl`, content);
+      }
+    },
+
     async initialize() {
       const projectsFolder = upgraded ? "/" : "/projects";
 
@@ -374,6 +465,54 @@ export function makeChipStore(
       }
     },
 
+    // TODO: CUSTOM LOCAL IMPLEMENTATION
+    /* removed loadTests boolean, just focused on loading hdl for now. we can
+     load tests manually. since we don't need dir, we can remove the string
+     splitting portion with parts, name, and dir. 
+    */
+    // idea, let the chip string be a key in the hashmap we made earlier
+    async loadLocalChip(chip: string, chips: string[]) {
+      dispatch.current({ action: "updateUsingBuiltin", payload: false });
+
+      const name = chip;
+
+      const hdl = await fs.readFile(chip);
+
+      // await this.compileLocalChip(hdl, dir, name);
+
+      dispatch.current({
+        action: "setLocalChip",
+        payload: { chipName: name },
+      });
+      dispatch.current({ action: "setFiles", payload: { hdl } });
+
+      if (usingBuiltin) {
+        this.loadBuiltin();
+        dispatch.current({ action: "displayBuiltin" });
+      }
+    },
+
+    // TODO: CUSTOM LOCAL IMPLEMENTATION
+    // may need to make local parse function
+    // async compileLocalChip(name: string, hdl: string) {
+    //   chip.remove();
+    //   const maybeChip = await parseChip(hdl, name, fs);
+    //   if (isErr(maybeChip)) {
+    //     const error = Err(maybeChip);
+    //     setStatus({
+    //       message: Err(maybeChip).message,
+    //       severity: "ERROR",
+    //     });
+    //     invalid = true;
+    //     dispatch.current({
+    //       action: "updateChip",
+    //       payload: { invalid: true, error },
+    //     });
+    //     return;
+    //   }
+    //   this.replaceChip(Ok(maybeChip));
+    // },
+
     async compileChip(hdl: string, dir?: string, name?: string) {
       chip.remove();
       const maybeChip = await parseChip(hdl, dir, name, fs);
@@ -413,6 +552,11 @@ export function makeChipStore(
     async initializeTests(dir: string, chip: string) {
       tests = TEST_NAMES[chip] ?? [];
       this.loadTest(tests[0] ?? chip, dir);
+    },
+
+    // TODO: CUSTOM LOCAL IMPLEMENTATION
+    async initializeLocalTests(dir: string, chip: string) {
+
     },
 
     async loadTest(name: string, dir?: string) {

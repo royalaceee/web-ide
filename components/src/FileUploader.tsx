@@ -62,10 +62,8 @@ export default function FileUploader() {
         formData.append('file', file);
 
         try {
-            await
-                //await "awaits" a fetch request
-                //this would be where the backend comes in
-                setStatus("success");
+
+            setStatus("success");
         } catch {
             setStatus("error");
         };
